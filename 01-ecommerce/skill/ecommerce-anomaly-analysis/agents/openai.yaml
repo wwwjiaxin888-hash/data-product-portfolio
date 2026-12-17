@@ -1,0 +1,4 @@
+interface:
+  display_name: "电商购买异动分析"
+  short_description: "对比两个自然日的购买行为，拆解品类贡献并生成可复核的经营分析报告"
+  default_prompt: "用 $ecommerce-anomaly-analysis 对比两个日期的购买次数并生成品类复盘。"
