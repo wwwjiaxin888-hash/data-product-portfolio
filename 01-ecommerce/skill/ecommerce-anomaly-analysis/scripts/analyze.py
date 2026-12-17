@@ -55,12 +55,19 @@ def excel(src):
     subprocess.run([str(root/'bin/node.exe'),'--input-type=module','-',str(src.resolve())],input=Path(__file__).with_name('excel.mjs').read_bytes(),cwd=str(root),check=True)
 if __name__=='__main__':
     try:
-        file,a,b,out=sys.argv[1:]
+        args=sys.argv[1:]
+        skip_excel=args[-1:]==['--no-excel']
+        if skip_excel:
+            args=args[:-1]
+        if len(args)!=4:
+            raise ValueError('用法: analyze.py CSV 基期 当期 新输出目录 [--no-excel]')
+        file,a,b,out=args
         z=analyze(file,a,b)
         dest=Path(out);dest.mkdir(parents=True,exist_ok=False)
         src=dest/'result.json'
         src.write_text(json.dumps(z,ensure_ascii=False,indent=2),encoding='utf8')
         (dest/'report.md').write_text(report(z),encoding='utf8')
-        excel(src)
+        if not skip_excel:
+            excel(src)
         print(dest.resolve())
     except (ValueError,OSError,subprocess.CalledProcessError) as e:sys.exit('未完成，请检查输入、输出目录或 Node 运行环境：'+str(e))

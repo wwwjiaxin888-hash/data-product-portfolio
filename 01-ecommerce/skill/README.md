@@ -1,40 +1,46 @@
 # 电商购买异动分析 Skill
 
-[返回电商项目](../) · [阅读实测复盘](example/AI复盘.md) · [下载四页 Excel](example/result.xlsx) · [查看技能指令](ecommerce-anomaly-analysis/SKILL.md)
+[看完整复盘](example/AI复盘.md) · [查看 Excel 明细](example/result.xlsx) · [查看 Skill](ecommerce-anomaly-analysis/SKILL.md) · [返回电商项目](../)
 
-**运营问题**　12 月 2 日购买行为比前一天少了 52 次，应先查流量还是库存？
+2024 年 12 月 2 日，购买行为从 **129 次降到 77 次**。如果只看环比，下降 40.31% 很显眼。但前一天是周日，和上周一的 82 次相比，其实只少了 5 次。样本只有 10 天，解释不了稳定的星期规律。我的处理顺序是先核对比较基准，再看哪些品类值得查。
 
-| 证据 | 排查动作 |
-| --- | --- |
-| 1004 少了 19 次，占净降幅 36.54% | 先查商品曝光与可售状态 |
-| 1006 增加 1 次，抵消部分下降 | 保留负贡献，核对所有品类合计 |
-| 3 件商品浏览、加购人数未降，购买降至零 | 对照库存快照与结算失败记录，暂不能认定缺货 |
+## 为什么先看 1004
 
-## 哪些步骤可以复用
+| 品类 | 购买次数 | 降幅 | 占全站净降幅 |
+|---|---:|---:|---:|
+| 1004 | 29 → 10 | 65.52% | 36.54% |
+| 1002 | 24 → 10 | 58.33% | 26.92% |
+| 1001 | 12 → 4 | 66.67% | 15.38% |
 
-过去需要改 Notebook 日期、汇总品类、复制数字写报告。现在指定文件和两个日期即可运行。沿用原项目口径，每行 buy 计一次购买行为，用户人数分别去重。品类贡献等于品类变化除以全站变化，持平时留空。
+按降幅排，1001 最大。按少了多少次排，1004 少了 19 次，比 1001 多减少 11 次。要解释全站少掉的 52 次，我会先查 1004。三个品类合计少了 41 次，占净降幅的 **78.85%**。
 
-1. [Python 脚本](ecommerce-anomaly-analysis/scripts/analyze.py)校验日期与字段，计算指标，写出[结构化结果](example/result.json)和[统计摘要](example/report.md)。
-2. [Excel 导出器](ecommerce-anomaly-analysis/scripts/excel.mjs)生成购买行为和口径两页。
-3. 模型按[分析规则](ecommerce-anomaly-analysis/references/rules.md)解释结果。本次实测额外分析了 51 件商品和 10 天趋势，示例 Excel 的后两页属于本次扩展。
+再往下看，同一品类里也有不同情况。商品 85 的浏览人数从 14 人降到 1 人，值得先看曝光。商品 46 的浏览人数从 5 人升到 6 人，加购人数仍为 4 人，购买却从 2 次降为零。我会调出它的可售记录和结算失败日志。仅凭这两次购买的变化，还不能判断缺货。
 
-## 如何试用
+## 我把哪些步骤写进了 Skill
 
-复制 ecommerce-anomaly-analysis 文件夹到个人技能目录，开启新会话。可这样提问：
+以前每换一组日期，都要改 Notebook、重算贡献、整理明细。我把口径固定在[计算脚本](ecommerce-anomaly-analysis/scripts/analyze.py)里，给 Codex 的任务是读结果、回答具体问题，并说明缺什么证据。
 
-> 用 $ecommerce-anomaly-analysis 读取 sample.csv，比较 2024-12-01 和 2024-12-02，解释品类变化并生成报表。能确定是缺货吗？
+- **每次都会算**　两日购买次数、分行为去重人数、品类净贡献。脚本生成[统计摘要](example/report.md)和 [JSON](example/result.json)，支持导出 Excel。
+- **这次额外查了什么**　追问“是不是缺货”后，进一步对照了 51 件商品和 10 天走势。示例 Excel 的后两页来自这次追问，常规导出只有前两页。
+- **怎么核对**　用 SQLite 复算全站和 8 个品类。1006 多了 1 次，因此七个下降品类少掉的 53 次，合计净减 52 次。[12 项验收记录](tests.xlsx)包含一个模型回答复核案例。
 
-[合成样例](sample.csv)用于验证流程，预期购买次数从 3 降至 2。1004 减少 2 次，1006 增加 1 次。原始用户日志未公开，历史结果见上方实测复盘。
+## 用公开样例复算
 
-在本目录运行脚本也可生成基础报告。已验证环境为 Windows、Python 3.7 和 Codex 自带 Node 及 @oai/artifact-tool。换机请先核对 analyze.py 中 excel 函数的运行时路径。输出目录须未创建。
+历史用户日志不公开。[sample.csv](sample.csv) 是合成数据，专门演示反向抵消。用 Python 3.7 或以上版本，在本目录执行以下命令，输出目录须为新目录。
 
-```powershell
-python ecommerce-anomaly-analysis/scripts/analyze.py sample.csv 2024-12-01 2024-12-02 demo-output
+```bash
+python ecommerce-anomaly-analysis/scripts/analyze.py sample.csv 2024-12-01 2024-12-02 demo-output --no-excel
 ```
 
-## 如何验收
+打开生成的 `report.md`，应看到全站 **3 → 2 次**。1004 少 2 次，1006 多 1 次，净贡献分别为 200% 和 −100%。这也解释了为什么单项贡献可以超过 100%。
 
-[12 项验收记录](tests.xlsx)覆盖历史升降、替换文件、零基期、净变化为零、缺字段和日期越界等场景。用 SQLite 独立核对两日全站及 8 个品类。T11 另行阅读模型回答，确认其说明缺少库存证据并给出核查办法。该项只验证单个案例。
+<details>
+<summary>在 Codex 中使用或导出 Excel</summary>
 
-**为什么购览比不能当漏斗转化率？** 浏览和购买分别按用户去重，两组人可能不同。  
-**为什么单项贡献可超过 100%？** 当其他品类反向增长时，某品类减少量可以超过全站净减少量。
+把 `ecommerce-anomaly-analysis` 文件夹复制到个人技能目录，保留目录结构。新会话中打开本页所在目录，输入：
+
+> 用 $ecommerce-anomaly-analysis 分析 sample.csv，比较 2024-12-01 和 2024-12-02。解释为什么有负贡献，只生成 Markdown 和 JSON。
+
+去掉命令末尾的 `--no-excel` 可导出两页 Excel。此模式在 Windows 上验证，依赖 Codex 自带的 Node 和 @oai/artifact-tool，路径见脚本的 excel 函数。纯 Python 模式无需这些依赖。
+
+</details>
